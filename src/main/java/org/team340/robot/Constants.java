@@ -19,22 +19,24 @@ public final class Constants {
      */
     public static final class RobotMap {
 
-        public static final String LOWER_CAN = "LowerCAN";
+        public static final String LOWER_CAN = "canivore";
 
-        public static final int FL_MOVE = 2;
-        public static final int FL_TURN = 3;
-        public static final int FR_MOVE = 4;
-        public static final int FR_TURN = 5;
-        public static final int BL_MOVE = 6;
-        public static final int BL_TURN = 7;
-        public static final int BR_MOVE = 8;
-        public static final int BR_TURN = 9;
+        // Swerve
 
-        public static final int FL_ENCODER = 10;
-        public static final int FR_ENCODER = 11;
-        public static final int BL_ENCODER = 12;
-        public static final int BR_ENCODER = 13;
+        public static final int FL_MOVE = 7;
+        public static final int FL_TURN = 8;
+        public static final int FR_MOVE = 1;
+        public static final int FR_TURN = 2;
+        public static final int BL_MOVE = 4;
+        public static final int BL_TURN = 5;
+        public static final int BR_MOVE = 10;
+        public static final int BR_TURN = 11;
 
-        public static final int CANANDGYRO = 14;
+        public static final int FL_ENCODER = 9;
+        public static final int FR_ENCODER = 3;
+        public static final int BL_ENCODER = 6;
+        public static final int BR_ENCODER = 12;
+
+        public static final int PIGEON2 = 30;
     }
 }

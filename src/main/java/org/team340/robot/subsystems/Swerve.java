@@ -34,6 +34,7 @@ import org.team340.robot.Constants.RobotMap;
 @Logged
 public final class Swerve extends GRRSubsystem {
 
+    // TODO: Fill in module spacing (distance from robot center to each module, in inches).
     private static final double OFFSET = Units.inchesToMeters(12.5);
 
     private static final TunableTable tunables = Tunables.getNested("swerve");
@@ -41,30 +42,30 @@ public final class Swerve extends GRRSubsystem {
     private final SwerveModuleConfig frontLeft = new SwerveModuleConfig()
         .setName("frontLeft")
         .setLocation(OFFSET, OFFSET)
-        .setMoveMotor(SwerveMotors.talonFX(RobotMap.FL_MOVE, true))
+        .setMoveMotor(SwerveMotors.talonFX(RobotMap.FL_MOVE, false))
         .setTurnMotor(SwerveMotors.talonFX(RobotMap.FL_TURN, true))
-        .setEncoder(SwerveEncoders.cancoder(RobotMap.FL_ENCODER, 0.0, false));
+        .setEncoder(SwerveEncoders.cancoder(RobotMap.FL_ENCODER, -0.129150390625, false));
 
     private final SwerveModuleConfig frontRight = new SwerveModuleConfig()
         .setName("frontRight")
         .setLocation(OFFSET, -OFFSET)
         .setMoveMotor(SwerveMotors.talonFX(RobotMap.FR_MOVE, true))
         .setTurnMotor(SwerveMotors.talonFX(RobotMap.FR_TURN, true))
-        .setEncoder(SwerveEncoders.cancoder(RobotMap.FR_ENCODER, 0.0, false));
+        .setEncoder(SwerveEncoders.cancoder(RobotMap.FR_ENCODER, 0.28515625, false));
 
     private final SwerveModuleConfig backLeft = new SwerveModuleConfig()
         .setName("backLeft")
         .setLocation(-OFFSET, OFFSET)
-        .setMoveMotor(SwerveMotors.talonFX(RobotMap.BL_MOVE, true))
+        .setMoveMotor(SwerveMotors.talonFX(RobotMap.BL_MOVE, false))
         .setTurnMotor(SwerveMotors.talonFX(RobotMap.BL_TURN, true))
-        .setEncoder(SwerveEncoders.cancoder(RobotMap.BL_ENCODER, 0.0, false));
+        .setEncoder(SwerveEncoders.cancoder(RobotMap.BL_ENCODER, 0.436767578125, false));
 
     private final SwerveModuleConfig backRight = new SwerveModuleConfig()
         .setName("backRight")
         .setLocation(-OFFSET, -OFFSET)
         .setMoveMotor(SwerveMotors.talonFX(RobotMap.BR_MOVE, true))
         .setTurnMotor(SwerveMotors.talonFX(RobotMap.BR_TURN, true))
-        .setEncoder(SwerveEncoders.cancoder(RobotMap.BR_ENCODER, 0.0, false));
+        .setEncoder(SwerveEncoders.cancoder(RobotMap.BR_ENCODER, -0.138671875, false));
 
     private final SwerveConfig config = new SwerveConfig()
         .setTimings(LoggedRobot.DEFAULT_PERIOD, 0.004, 0.02, 0.02)
@@ -74,10 +75,11 @@ public final class Swerve extends GRRSubsystem {
         .setBrakeMode(true, true)
         .setLimits(5.0, 0.01, 18.0, 15.0, 45.0)
         .setDriverProfile(5.0, 1.5, 0.1, 5.4, 2.0, 0.05)
-        .setPowerProperties(Constants.VOLTAGE, 80.0, 70.0, 60.0, 60.0)
-        .setMechanicalProperties(675.0 / 112.0, 287.0 / 11.0, Units.inchesToMeters(4.0))
+        .setPowerProperties(Constants.VOLTAGE, 80.0, 20.0, 60.0, 20.0)
+        // SDS MK5n R3 (16T pinion). TODO: Fill in wheel diameter (in inches).
+        .setMechanicalProperties(4725.0 / 896.0, 287.0 / 11.0, Units.inchesToMeters(4.0))
         .setOdometryStd(0.1, 0.1, 0.05)
-        .setIMU(SwerveIMUs.canandgyro(RobotMap.CANANDGYRO))
+        .setIMU(SwerveIMUs.pigeon2(RobotMap.PIGEON2))
         .setPhoenixFeatures(new CANBus(RobotMap.LOWER_CAN), true, true, true)
         .setModules(frontLeft, frontRight, backLeft, backRight);
 
@@ -91,7 +93,7 @@ public final class Swerve extends GRRSubsystem {
     public Swerve() {
         api = new SwerveAPI(config);
         apf = new PAPFController(6.0, 0.25, 0.01, true, new Obstacle[0]);
-        angularPID = new ProfiledPIDController(8.0, 0.0, 0.0, new Constraints(10.0, 26.0));
+        angularPID = new ProfiledPIDController(6.0, 0.0, 0.0, new Constraints(10.0, 26.0));
         angularPID.enableContinuousInput(-Math.PI, Math.PI);
 
         state = api.state;
