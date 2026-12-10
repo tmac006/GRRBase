@@ -13,7 +13,6 @@ import java.util.function.Supplier;
 import org.team340.lib.logging.LoggedRobot;
 import org.team340.lib.math.Math2;
 import org.team340.lib.math.PAPFController;
-import org.team340.lib.math.PAPFController.Obstacle;
 import org.team340.lib.swerve.Perspective;
 import org.team340.lib.swerve.SwerveAPI;
 import org.team340.lib.swerve.SwerveState;
@@ -27,6 +26,8 @@ import org.team340.lib.tunable.Tunables;
 import org.team340.lib.util.command.GRRSubsystem;
 import org.team340.robot.Constants;
 import org.team340.robot.Constants.RobotMap;
+import org.team340.robot.util.Field;
+import org.team340.robot.util.Quest;
 
 /**
  * The robot's swerve drivetrain.
@@ -34,8 +35,8 @@ import org.team340.robot.Constants.RobotMap;
 @Logged
 public final class Swerve extends GRRSubsystem {
 
-    // TODO: Fill in module spacing (distance from robot center to each module, in inches).
-    private static final double OFFSET = Units.inchesToMeters(12.5);
+    // Distance from robot center to each module along X and Y (square layout), from 1507's robot.
+    private static final double OFFSET = Units.inchesToMeters(10.7375);
 
     private static final TunableTable tunables = Tunables.getNested("swerve");
 
@@ -74,7 +75,7 @@ public final class Swerve extends GRRSubsystem {
         .setTurnPID(100.0, 0.0, 0.2)
         .setBrakeMode(true, true)
         .setLimits(5.0, 0.01, 18.0, 15.0, 45.0)
-        .setDriverProfile(5.0, 1.5, 0.1, 5.4, 2.0, 0.05)
+        .setDriverProfile(5.0, 1.5, 0.1, 5.4, 2.0, 0.1)
         .setPowerProperties(Constants.VOLTAGE, 80.0, 20.0, 60.0, 20.0)
         // SDS MK5n R3 (16T pinion). TODO: Fill in wheel diameter (in inches).
         .setMechanicalProperties(4725.0 / 896.0, 287.0 / 11.0, Units.inchesToMeters(4.0))
@@ -87,12 +88,14 @@ public final class Swerve extends GRRSubsystem {
     private final SwerveState state;
 
     private final SwerveAPI api;
+    private final Quest quest;
     private final PAPFController apf;
     private final ProfiledPIDController angularPID;
 
     public Swerve() {
         api = new SwerveAPI(config);
-        apf = new PAPFController(6.0, 0.25, 0.01, true, new Obstacle[0]);
+        quest = new Quest();
+        apf = new PAPFController(6.0, 0.25, 0.01, true, Field.OBSTACLES);
         angularPID = new ProfiledPIDController(6.0, 0.0, 0.0, new Constraints(10.0, 26.0));
         angularPID.enableContinuousInput(-Math.PI, Math.PI);
 
@@ -106,6 +109,11 @@ public final class Swerve extends GRRSubsystem {
     @Override
     public void periodic() {
         api.refresh();
+
+        // Read the Quest every loop so its pose is logged, even while it isn't used for odometry.
+        var questMeasurements = quest.getUnreadMeasurements();
+        // TODO (Quest mounted and ROBOT_TO_QUEST measured in Quest.java): uncomment to use the Quest.
+        // api.addVisionMeasurements(questMeasurements);
     }
 
     /**
@@ -114,18 +122,26 @@ public final class Swerve extends GRRSubsystem {
      */
     public Command tareRotation() {
         return commandBuilder("Swerve.tareRotation()")
-            .onInitialize(() -> api.tareRotation(Perspective.OPERATOR))
+            .onInitialize(() -> {
+                api.tareRotation(Perspective.OPERATOR);
+                quest.setRobotPose(state.pose);
+            })
             .isFinished(true)
             .ignoringDisable(true);
     }
 
     /**
      * Resets the pose of the robot, inherently seeding field-relative movement.
+     * Also resets the Quest's pose, if it is connected.
      * @param pose A supplier that returns the new blue origin relative pose to apply to the pose estimator.
      */
     public Command resetPose(Supplier<Pose2d> pose) {
         return commandBuilder("Swerve.resetPose()")
-            .onInitialize(() -> api.resetPose(pose.get()))
+            .onInitialize(() -> {
+                Pose2d next = pose.get();
+                api.resetPose(next);
+                quest.setRobotPose(next);
+            })
             .isFinished(true)
             .ignoringDisable(true);
     }
@@ -151,23 +167,38 @@ public final class Swerve extends GRRSubsystem {
 
     /**
      * Drives the robot to a target position using the P-APF, until the
-     * robot is positioned within a specified tolerance of the target.
+     * robot is positioned within the specified tolerances of the target.
      * @param goal A supplier that returns the target blue-origin relative field location.
+     * @param velocity The desired cruise velocity of the robot, in m/s.
      * @param maxDeceleration A supplier that returns the desired deceleration rate of the robot, in m/s/s.
      * @param endTolerance The tolerance in meters at which to end the command.
+     * @param endAngTolerance The tolerance in radians at which to end the command.
      */
-    public Command apfDrive(Supplier<Pose2d> goal, DoubleSupplier maxDeceleration, DoubleSupplier endTolerance) {
-        return apfDrive(goal, maxDeceleration)
-            .until(() -> Math2.isNear(goal.get().getTranslation(), state.translation, endTolerance.getAsDouble()))
+    public Command apfDrive(
+        Supplier<Pose2d> goal,
+        DoubleSupplier velocity,
+        DoubleSupplier maxDeceleration,
+        DoubleSupplier endTolerance,
+        DoubleSupplier endAngTolerance
+    ) {
+        return apfDrive(goal, velocity, maxDeceleration)
+            .until(() -> {
+                var next = goal.get();
+                return (
+                    Math2.isNear(next.getTranslation(), state.translation, endTolerance.getAsDouble())
+                    && Math2.isNear(next.getRotation(), state.rotation, endAngTolerance.getAsDouble())
+                );
+            })
             .withName("Swerve.apfDrive()");
     }
 
     /**
      * Drives the robot to a target position using the P-APF. This command does not end.
      * @param goal A supplier that returns the target blue-origin relative field location.
+     * @param velocity The desired cruise velocity of the robot, in m/s.
      * @param maxDeceleration A supplier that returns the desired deceleration rate of the robot, in m/s/s.
      */
-    public Command apfDrive(Supplier<Pose2d> goal, DoubleSupplier maxDeceleration) {
+    public Command apfDrive(Supplier<Pose2d> goal, DoubleSupplier velocity, DoubleSupplier maxDeceleration) {
         return commandBuilder("Swerve.apfDrive()")
             .onInitialize(() -> angularPID.reset(state.rotation.getRadians(), state.speeds.omegaRadiansPerSecond))
             .onExecute(() -> {
@@ -175,7 +206,7 @@ public final class Swerve extends GRRSubsystem {
                 var speeds = apf.calculate(
                     state.pose,
                     next.getTranslation(),
-                    config.velocity,
+                    velocity.getAsDouble(),
                     maxDeceleration.getAsDouble()
                 );
 
