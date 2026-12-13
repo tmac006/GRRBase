@@ -47,13 +47,12 @@ public final class Swerve extends GRRSubsystem {
         .setTurnMotor(SwerveMotors.talonFX(RobotMap.FL_TURN, false))
         .setEncoder(SwerveEncoders.cancoder(RobotMap.FL_ENCODER, 0.129150390625, false));
 
-    // TODO (front right module's CAN fixed): uncomment, and add frontRight back to setModules() below.
-    // private final SwerveModuleConfig frontRight = new SwerveModuleConfig()
-    //     .setName("frontRight")
-    //     .setLocation(OFFSET, -OFFSET)
-    //     .setMoveMotor(SwerveMotors.talonFX(RobotMap.FR_MOVE, true))
-    //     .setTurnMotor(SwerveMotors.talonFX(RobotMap.FR_TURN, false))
-    //     .setEncoder(SwerveEncoders.cancoder(RobotMap.FR_ENCODER, -0.28515625, false));
+    private final SwerveModuleConfig frontRight = new SwerveModuleConfig()
+        .setName("frontRight")
+        .setLocation(OFFSET, -OFFSET)
+        .setMoveMotor(SwerveMotors.talonFX(RobotMap.FR_MOVE, true))
+        .setTurnMotor(SwerveMotors.talonFX(RobotMap.FR_TURN, false))
+        .setEncoder(SwerveEncoders.cancoder(RobotMap.FR_ENCODER, -0.28515625, false));
 
     private final SwerveModuleConfig backLeft = new SwerveModuleConfig()
         .setName("backLeft")
@@ -62,12 +61,13 @@ public final class Swerve extends GRRSubsystem {
         .setTurnMotor(SwerveMotors.talonFX(RobotMap.BL_TURN, false))
         .setEncoder(SwerveEncoders.cancoder(RobotMap.BL_ENCODER, -0.436767578125, false));
 
-    private final SwerveModuleConfig backRight = new SwerveModuleConfig()
-        .setName("backRight")
-        .setLocation(-OFFSET, -OFFSET)
-        .setMoveMotor(SwerveMotors.talonFX(RobotMap.BR_MOVE, true))
-        .setTurnMotor(SwerveMotors.talonFX(RobotMap.BR_TURN, false))
-        .setEncoder(SwerveEncoders.cancoder(RobotMap.BR_ENCODER, 0.138671875, false));
+    // TODO (back right module's CAN fixed): uncomment, and add backRight back to setModules() below.
+    // private final SwerveModuleConfig backRight = new SwerveModuleConfig()
+    //     .setName("backRight")
+    //     .setLocation(-OFFSET, -OFFSET)
+    //     .setMoveMotor(SwerveMotors.talonFX(RobotMap.BR_MOVE, true))
+    //     .setTurnMotor(SwerveMotors.talonFX(RobotMap.BR_TURN, false))
+    //     .setEncoder(SwerveEncoders.cancoder(RobotMap.BR_ENCODER, 0.138671875, false));
 
     private final SwerveConfig config = new SwerveConfig()
         .setTimings(LoggedRobot.DEFAULT_PERIOD, 0.004, 0.02, 0.02)
@@ -83,7 +83,7 @@ public final class Swerve extends GRRSubsystem {
         .setOdometryStd(0.1, 0.1, 0.05)
         .setIMU(SwerveIMUs.pigeon2(RobotMap.PIGEON2))
         .setPhoenixFeatures(new CANBus(RobotMap.LOWER_CAN), true, true, true)
-        .setModules(frontLeft, backLeft, backRight);
+        .setModules(frontLeft, frontRight, backLeft);
 
     @NotLogged
     private final SwerveState state;
