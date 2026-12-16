@@ -35,6 +35,8 @@ public final class Quest {
     // The robot's pose from the newest tracked frame. Logged to compare against odometry.
     private Pose2d robotPose = Pose2d.kZero;
     private boolean waitingForReset = false;
+    // Until the headset is told where the robot is, its poses are in its own frame, not the field's.
+    private boolean poseSet = false;
 
     /**
      * Create the Quest reader.
@@ -42,8 +44,18 @@ public final class Quest {
     public Quest() {
         // The headset replies after it applies a pose reset. Command failures
         // are already reported to the Driver Station by the QuestNav library.
-        questNav.onCommandSuccess(response -> waitingForReset = false);
+        questNav.onCommandSuccess(response -> {
+            waitingForReset = false;
+            poseSet = true;
+        });
         questNav.onCommandFailure(response -> waitingForReset = false);
+    }
+
+    /**
+     * Returns {@code true} if the headset is connected but hasn't been told the robot's pose yet.
+     */
+    public boolean needsRobotPose() {
+        return questNav.isConnected() && !poseSet && !waitingForReset;
     }
 
     /**
@@ -65,19 +77,23 @@ public final class Quest {
      * Reads every new frame from the headset. Must be called once per loop, as it
      * also processes the headset's replies to pose resets.
      * @return Measurements of the robot's center, in blue origin relative field coordinates.
-     *         Empty when the headset isn't connected or isn't tracking.
+     *         Empty when the headset isn't connected, isn't tracking, or hasn't been told the robot's pose.
      */
     @NotLogged
     public VisionMeasurement[] getUnreadMeasurements() {
+        // Decided before reading replies: frames that arrive with the reply to a reset may predate it.
+        boolean usable = poseSet && !waitingForReset;
         questNav.commandPeriodic();
+
+        // A headset that disconnects may have restarted and lost the pose it was given.
+        if (!questNav.isConnected()) poseSet = false;
 
         List<VisionMeasurement> measurements = new ArrayList<>();
         for (PoseFrame frame : questNav.getAllUnreadPoseFrames()) {
-            // Frames sent before the headset applies a reset still use the old pose.
-            if (waitingForReset || !frame.isTracking()) continue;
+            if (!frame.isTracking()) continue;
 
             robotPose = frame.questPose3d().transformBy(ROBOT_TO_QUEST.inverse()).toPose2d();
-            measurements.add(new VisionMeasurement(robotPose, frame.dataTimestamp(), STD_DEVS));
+            if (usable) measurements.add(new VisionMeasurement(robotPose, frame.dataTimestamp(), STD_DEVS));
         }
 
         return measurements.toArray(VisionMeasurement[]::new);

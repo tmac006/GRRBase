@@ -1,6 +1,7 @@
 package org.team340.lib.swerve.hardware;
 
 import com.ctre.phoenix6.BaseStatusSignal;
+import com.ctre.phoenix6.CANBus;
 import com.ctre.phoenix6.StatusSignal;
 import com.ctre.phoenix6.hardware.Pigeon2;
 import com.reduxrobotics.canand.CanandEventLoop;
@@ -195,8 +196,12 @@ public final class SwerveIMUs {
      * @param id CAN ID of the device, as configured in Phoenix Tuner.
      */
     public static SwerveIMU.Ctor pigeon2(int id) {
+        return pigeon2(id, null);
+    }
+
+    public static SwerveIMU.Ctor pigeon2(int id, CANBus canBus) {
         return config -> {
-            Pigeon2 pigeon2 = new Pigeon2(id, config.phoenixCanBus);
+            Pigeon2 pigeon2 = new Pigeon2(id, canBus != null ? canBus : config.phoenixCanBus);
 
             StatusSignal<Angle> yaw = pigeon2.getYaw(false).clone();
             StatusSignal<Angle> pitch = pigeon2.getPitch(false);

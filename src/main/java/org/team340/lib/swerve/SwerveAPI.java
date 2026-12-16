@@ -467,17 +467,19 @@ public class SwerveAPI implements Tunable, AutoCloseable {
         public int failures = 0;
 
         private final SwerveModulePosition[] positionCache;
-        private final BaseStatusSignal[] signals;
+        // Grouped by device, as signals on different CAN buses can't be read together.
+        // The first group is the first module, which must be on the config's CAN bus.
+        private final BaseStatusSignal[][] signalGroups;
         private final Thread thread;
         private double lastSleep = 0.0;
 
         public volatile boolean active = false;
 
         public SwerveOdometryThread() {
-            List<BaseStatusSignal> signalList = new ArrayList<>();
-            signalList.addAll(imu.getSignals());
-            for (var module : modules) signalList.addAll(module.getSignals());
-            signals = signalList.stream().toArray(BaseStatusSignal[]::new);
+            List<BaseStatusSignal[]> groups = new ArrayList<>();
+            for (var module : modules) groups.add(module.getSignals().toArray(BaseStatusSignal[]::new));
+            groups.add(imu.getSignals().toArray(BaseStatusSignal[]::new));
+            signalGroups = groups.toArray(BaseStatusSignal[][]::new);
             positionCache = new SwerveModulePosition[moduleCount];
             for (int i = 0; i < moduleCount; i++) {
                 positionCache[i] = modules[i].getPosition();
@@ -490,7 +492,7 @@ public class SwerveAPI implements Tunable, AutoCloseable {
                 });
                 thread.setName("SwerveAPI");
                 thread.setDaemon(true);
-                timesync = config.phoenixPro && config.phoenixCanBus.isNetworkFD();
+                timesync = config.phoenixPro && signalGroups[0].length > 0 && config.phoenixCanBus.isNetworkFD();
                 active = true;
                 thread.start();
             } else {
@@ -506,7 +508,7 @@ public class SwerveAPI implements Tunable, AutoCloseable {
             StatusCode phoenixStatus = StatusCode.OK;
             if (!sync) {
                 if (timesync) {
-                    phoenixStatus = BaseStatusSignal.waitForAll(config.period, signals);
+                    phoenixStatus = BaseStatusSignal.waitForAll(config.period, signalGroups[0]);
                 } else {
                     Sleep.seconds(Math.max(0.0, config.odometryPeriod - (Timer.getFPGATimestamp() - lastSleep)));
                     lastSleep = Timer.getFPGATimestamp();
@@ -515,7 +517,11 @@ public class SwerveAPI implements Tunable, AutoCloseable {
 
             odometryMutex.lock();
             try {
-                if (!timesync && signals.length > 0) phoenixStatus = BaseStatusSignal.refreshAll(signals);
+                for (int i = timesync && !sync ? 1 : 0; i < signalGroups.length; i++) {
+                    if (signalGroups[i].length == 0) continue;
+                    StatusCode status = BaseStatusSignal.refreshAll(signalGroups[i]);
+                    if (phoenixStatus.isOK()) phoenixStatus = status;
+                }
                 lastTimestamp = Timer.getFPGATimestamp();
 
                 lastYaw = imu.getYaw();
