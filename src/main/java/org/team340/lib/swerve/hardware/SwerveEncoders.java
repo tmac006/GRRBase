@@ -1,6 +1,7 @@
 package org.team340.lib.swerve.hardware;
 
 import com.ctre.phoenix6.BaseStatusSignal;
+import com.ctre.phoenix6.CANBus;
 import com.ctre.phoenix6.StatusSignal;
 import com.ctre.phoenix6.configs.CANcoderConfiguration;
 import com.ctre.phoenix6.configs.ClosedLoopGeneralConfigs;
@@ -251,8 +252,12 @@ public final class SwerveEncoders {
      * @param inverted If the encoder is inverted.
      */
     public static SwerveEncoder.Ctor cancoder(int id, double offset, boolean inverted) {
+        return cancoder(id, offset, inverted, null);
+    }
+
+    public static SwerveEncoder.Ctor cancoder(int id, double offset, boolean inverted, CANBus canBus) {
         return (config, turnMotor) -> {
-            CANcoder cancoder = new CANcoder(id, config.phoenixCanBus);
+            CANcoder cancoder = new CANcoder(id, canBus != null ? canBus : config.phoenixCanBus);
             HookStatus tempHookStatus = new HookStatus(false, false);
 
             StatusSignal<Angle> position = cancoder.getPosition(false).clone();

@@ -19,7 +19,8 @@ public final class Constants {
      */
     public static final class RobotMap {
 
-        public static final String LOWER_CAN = "canivore";
+        public static final String LOWER_CAN = "SwerveDrive";
+        public static final String LOWER_CAN2 = "SwerveDrive2";
 
         // Swerve
 

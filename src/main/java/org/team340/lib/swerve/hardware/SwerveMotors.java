@@ -1,6 +1,7 @@
 package org.team340.lib.swerve.hardware;
 
 import com.ctre.phoenix6.BaseStatusSignal;
+import com.ctre.phoenix6.CANBus;
 import com.ctre.phoenix6.StatusSignal;
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import com.ctre.phoenix6.controls.PositionVoltage;
@@ -352,8 +353,12 @@ public final class SwerveMotors {
      * @param inverted If the motor is inverted.
      */
     public static SwerveMotor.Ctor talonFX(int id, boolean inverted) {
+        return talonFX(id, inverted, null);
+    }
+
+    public static SwerveMotor.Ctor talonFX(int id, boolean inverted, CANBus canBus) {
         return (config, isMoveMotor) -> {
-            TalonFX talonFX = new TalonFX(id, config.phoenixCanBus);
+            TalonFX talonFX = new TalonFX(id, canBus != null ? canBus : config.phoenixCanBus);
 
             StatusSignal<Angle> position = talonFX.getPosition(false).clone();
             StatusSignal<AngularVelocity> velocity = talonFX.getVelocity(false).clone();
